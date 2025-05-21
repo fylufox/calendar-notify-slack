@@ -13,12 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { hello } from '../src/example-module';
-
-describe('example-module', () => {
-  describe('hello', () => {
-    it('Returns a hello message', () => {
-      expect(hello()).toBe('Hello Apps Script!');
-    });
-  });
-});
+export function getDisplayEvent(sheet: GoogleAppsScript.Spreadsheet.Sheet) {
+  let slack_display = '';
+  const today = new Date();
+  while (sheet.getRange(5, 1).getValue() !== '') {
+    const start: Date = new Date(sheet.getRange(5, 1).getValue());
+    const end: Date = new Date(sheet.getRange(5, 2).getValue());
+    end.setDate(end.getDate() + 1);
+    if (today <= end) {
+      slack_display = sheet.getRange(5, 4).getValue();
+      break;
+    } else if (today <= start) {
+      break;
+    } else {
+      sheet.deleteRow(5);
+    }
+  }
+  return slack_display;
+}

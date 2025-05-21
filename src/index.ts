@@ -13,7 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { hello } from './example-module';
+import { postSlackDisplay } from './postSlackDisplay';
+import { getDisplayEvent } from './getDisplayEvent';
 
-console.log(hello());
+function onOpen() {
+  const ui = SpreadsheetApp.getUi();
+
+  //メニュー名を決定
+  const menu: GoogleAppsScript.Base.Menu = ui.createMenu('SlackDisplay');
+
+  //メニューに実行ボタン名と関数を割り当て: その1
+  menu.addItem('カレンダー読み込み', 'GetEventList');
+
+  //メニューに実行ボタン名と関数を割り当て: その2
+  menu.addItem('表示更新', 'setSlackDisplay');
+
+  //スプレッドシートに反映
+  menu.addToUi();
+}
+
+function setSlackDisplay() {
+  const sheet =
+    SpreadsheetApp.getActiveSpreadsheet().getSheetByName('DisplaySheet');
+  if (!sheet) {
+    throw new Error("Sheet 'DisplaySheet' not found");
+  }
+
+  let slack_display: string = getDisplayEvent(sheet);
+
+  if (slack_display === '') {
+    slack_display = sheet.getRange('B1').getValue();
+  }
+
+  postSlackDisplay(slack_display);
+}
