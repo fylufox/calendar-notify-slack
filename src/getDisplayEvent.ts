@@ -16,17 +16,23 @@
 export function getDisplayEvent(sheet: GoogleAppsScript.Spreadsheet.Sheet) {
   let slack_display = '';
   const today = new Date();
+
+  // シート上のイベントデータを取得
   while (sheet.getRange(5, 1).getValue() !== '') {
     const start: Date = new Date(sheet.getRange(5, 1).getValue());
     const end: Date = new Date(sheet.getRange(5, 2).getValue());
-    end.setDate(end.getDate() + 1);
+
     if (today <= end) {
+      // 終了日時より前のイベント
       slack_display = sheet.getRange(5, 4).getValue();
       break;
     } else if (today <= start) {
+      // 開始日時より前のイベント
       break;
     } else {
+      // 不要になったイベントを削除
       sheet.deleteRow(5);
+      sheet.insertRowAfter(sheet.getLastRow());
     }
   }
   return slack_display;

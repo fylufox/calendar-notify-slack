@@ -61,7 +61,7 @@ function getDisplayList() {
 
   const slack_display_base = sheet.getRange('B1').getValue();
 
-  const event_list = getEventList(slack_display_base) || [];
+  const event_list = getEventList() || [];
   for (let i = 0; i < event_list.length; i++) {
     const event = event_list[i];
     const preview = `${slack_display_base} (${event.preview})`;

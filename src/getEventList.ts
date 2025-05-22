@@ -20,12 +20,14 @@ interface EventDisplay {
   preview: string;
 }
 
-export function getEventList(display_name: string) {
+export function getEventList() {
   const event_list: EventDisplay[] = [];
   const display_description_flag_string = '&lt;slack-display&gt;';
+  // デフォルトカレンダーを取得
   const calendar: GoogleAppsScript.Calendar.Calendar =
     CalendarApp.getDefaultCalendar();
 
+  // イベント一覧取得
   const today: Date = new Date();
   today.setHours(0, 0, 0, 0);
   const end_day: Date = new Date();
@@ -42,6 +44,7 @@ export function getEventList(display_name: string) {
     }
   );
 
+  // イベント情報の取得
   if (!events.items) return;
   for (let i = 0; i < events.items.length; i++) {
     let event_allday = false;
@@ -53,25 +56,39 @@ export function getEventList(display_name: string) {
     const event_description: string = event.description || '';
     const event_type: string = event.eventType || '';
 
-    if (event.start?.date !== undefined && event.end?.date !== undefined) {
-      event_allday = true;
-      event_start = new Date(event.start.date);
-      event_end = new Date(event.end.date);
-    } else if (
-      event.start?.dateTime !== undefined &&
-      event.end?.dateTime !== undefined
-    ) {
-      event_allday = false;
-      event_start = new Date(event.start.dateTime || '');
-      event_end = new Date(event.end.dateTime || '');
-    } else {
-      break;
-    }
-
+    // 表示対象のチェック
     if (
       event_description.match(display_description_flag_string) ||
       event_type === 'outOfOffice'
     ) {
+      // *****日付処理*****
+      if (event.start?.date !== undefined && event.end?.date !== undefined) {
+        event_allday = true;
+        event_start = new Date(event.start.date);
+        event_end = new Date(event.end.date);
+        event_start.setHours(0, 0, 0, 0);
+        event_end.setHours(0, 0, 0, 0);
+      } else if (
+        event.start?.dateTime !== undefined &&
+        event.end?.dateTime !== undefined
+      ) {
+        event_allday = false;
+        event_start = new Date(event.start.dateTime || '');
+        event_end = new Date(event.end.dateTime || '');
+
+        // start, endが00:00の場合は終日イベントとして扱う
+        event_allday =
+          event_start.getHours() === 0 &&
+          event_start.getMinutes() === 0 &&
+          event_end.getHours() === 0 &&
+          event_end.getMinutes() === 0;
+      } else {
+        console.error('Event start or end date is undefined');
+        continue;
+      }
+      // *****日付処理 ここまで*****
+
+      // Slack表示データの生成
       const event_display = generateSlackDisplay(
         event_title,
         event_description,
@@ -79,6 +96,8 @@ export function getEventList(display_name: string) {
         event_end,
         event_allday
       );
+
+      // イベント情報を格納
       event_list.push({
         start: event_start,
         end: event_end,
@@ -97,25 +116,17 @@ function generateSlackDisplay(
   end_date: Date,
   event_allday: boolean
 ): string {
+  const display_end_date: Date = new Date(end_date);
   let slack_display = '';
 
-  const display_string = event_description.match(
-    '&lt;slack-display&gt;.*&lt;/slack-display&gt;'
-  );
-  if (display_string !== null) {
-    slack_display = display_string[0].replace(/&lt;slack-display&gt;/, '');
-    slack_display = slack_display.replace(/&lt;\/slack-display&gt;/, '');
-  } else {
-    slack_display = event_title;
-  }
-
-  // 日付表示の判定と追加
+  // 日付表示加工
   function formatDate(date: Date): string {
     // 年と月を省略し、日だけ「D日」と表記
     const d = date.getDate();
     return `${d}日`;
   }
 
+  // 時間表示加工
   function formatTime(date: Date): string {
     const h = date.getHours();
     const min = date.getMinutes();
@@ -128,24 +139,38 @@ function generateSlackDisplay(
     }
   }
 
-  // start, endが00:00の場合は終日イベントとして扱う
-  const isAllDayByTime =
-    start_date.getHours() === 0 &&
-    start_date.getMinutes() === 0 &&
-    end_date.getHours() === 0 &&
-    end_date.getMinutes() === 0;
+  // Google Calendar APIのend_dateは翌日になるため、1日引く
+  if (event_allday) {
+    display_end_date.setDate(display_end_date.getDate() - 1);
+  }
 
-  if (event_allday || isAllDayByTime) {
+  // カスタム表示文字列の取得
+  const display_string = event_description.match(
+    '&lt;slack-display&gt;.*&lt;/slack-display&gt;' // <slack-display>${カスタム表示}</slack-display>
+  );
+  if (display_string !== null) {
+    // カスタム表示の抽出
+    slack_display = display_string[0].replace(/&lt;slack-display&gt;/, '');
+    slack_display = slack_display.replace(/&lt;\/slack-display&gt;/, '');
+
+    // カスタム変数の処理はここで行う
+    // `${no_data}` 日時表示を省略
+    // `${title}` イベントタイトルを挿入
+  } else {
+    slack_display = event_title;
+  }
+
+  // 日時表示の生成
+  if (event_allday) {
     // 終日イベント
     const startStr = formatDate(start_date);
-    // Google Calendar APIのend_dateは翌日になるため、1日引く
-    const endDateForDisplay = new Date(end_date);
-    endDateForDisplay.setDate(end_date.getDate() - 1);
-    const endStr = formatDate(endDateForDisplay);
+    const endStr = formatDate(display_end_date);
 
     if (startStr === endStr) {
+      // 開始日と終了日が同じ場合
       slack_display = `${startStr} ${slack_display}`;
     } else {
+      // 開始日と終了日が異なる場合
       slack_display = `${startStr}から${endStr} ${slack_display}`;
     }
   } else {
