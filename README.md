@@ -16,7 +16,6 @@ limitations under the License.
 # Calendar Notify Slack
 
 Googleカレンダーの予定情報を自動的にSlackのプロフィール表示名に反映させるGoogle Apps Script（GAS）プロジェクトです。
-GASへのデプロイは[clasp](https://github.com/google/clasp)を使用しています。
 
 ## 概要
 
@@ -116,7 +115,19 @@ PropertiesService.getScriptProperties().setProperties({
 ### 開発環境へのデプロイ
 
 ```bash
-clasp push
+npm run deploy
+```
+
+### 本番環境へのデプロイ
+
+```bash
+npm run deploy:prod
+```
+
+### 手動ビルド
+
+```bash
+npm run build
 ```
 
 ## 使用方法
